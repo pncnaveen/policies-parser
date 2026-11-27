@@ -1,0 +1,3 @@
+# Personal installer answers — local only
+config.user.toml
+*.user.toml
