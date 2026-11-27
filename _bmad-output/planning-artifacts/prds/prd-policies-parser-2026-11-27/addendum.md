@@ -31,7 +31,7 @@ Confirmed mapping:
 
 | CSV column | Stored as |
 | --- | --- |
-| `firstname` | User Username |
+| `firstname` | User `firstname` (search key; API JSON field name is `username`) |
 | `userType` | User type |
 | `dob` | User date of birth |
 | `address` | User address |
@@ -48,16 +48,17 @@ Confirmed mapping:
 | `policy_start_date` | Policy start date |
 | `policy_end_date` | Policy end date |
 
-A User keeps a link to the Agent and the Account from the same row. A Policy keeps a link to its User, Policy Category, and Policy Carrier. The same agent name, account name, category name, or company name is stored once and reused. The first row for a Username creates the User. A later row with the same Username does not create a second User and does not change the stored User fields. Columns not in this table are ignored. Pending schedules must survive a process restart; where that pending state lives is an implementation choice. Upload parsing must use worker threads.
+A User keeps a link to the Agent and the Account from the same row. A Policy keeps a link to its User, Policy Category, and Policy Carrier. The same agent name, account name, category name, or company name is stored once and reused. The first row for a Username creates the User. A later row with the same Username does not create a second User and does not change the stored User fields. Columns not in this table are ignored. `POST /message` writes **Events** only; a worker delivers **Messages** when due. Upload parsing must use worker threads.
 
 ## Collections the user named
 
 | Collection | Fields |
 | --- | --- |
 | Agent | Agent Name |
-| User | first name, DOB, address, phone number, state, zip code, email, gender, userType |
+| User | firstname, DOB, address, phone number, state, zip code, email, gender, userType, agentId, accountId |
 | User's Account | Account Name |
 | Policy Category (LOB) | category_name |
 | Policy Carrier | company_name |
 | Policy Info | policy number, policy start date, policy end date, policy category collection id, company collection id, user id |
-| Message | message text, schedule time |
+| Events | message, schedule time (UTC minute), status (`pending` \| `processing` \| `saved`) |
+| Messages | eventId (unique, source Event id), message (from Event), insertedAt (UTC timestamp when written) |

@@ -2,7 +2,7 @@
 title: Policies Parser
 status: final
 created: 2026-11-27
-updated: 2026-11-27T20:12
+updated: 2026-11-28T00:18
 ---
 
 # PRD: Policies Parser
@@ -58,8 +58,8 @@ Internal, single-operator service. Journeys are the API sessions a Support Speci
   - **Persona + context:** Dana needs a note written down at a specific future moment.
   - **Entry state:** Dana has the message text, a date, and a time.
   - **Path:** Dana sends them to `POST /message`.
-  - **Climax:** The response body is `Message received and will be stored on the mentioned date`. The Message record appears within 2 minutes after the Schedule Time minute begins.
-  - **Resolution:** After a Server restart, a still-future Message is still written at the original time.
+  - **Climax:** The response body is `Message received and will be stored on the mentioned date`. An Event is stored immediately; the Message record in Messages appears within 2 minutes after the Schedule Time minute begins.
+  - **Resolution:** After a Server restart, a still-future Event is still delivered at the original Schedule Time.
   - **Edge case:** A past date returns `mentioned date is already past`. A value the service cannot read as a date and time returns `Invalid date and time`. Nothing is scheduled in either case.
 
 ## 3. Glossary
@@ -67,15 +67,16 @@ Internal, single-operator service. Journeys are the API sessions a Support Speci
 - **Support Specialist** — The person who calls the API. The only actor in v1.
 - **Server** — The running Policies Parser process.
 - **Policy File** — One CSV, TSV, or XLSX upload containing one row per Policy. The filename may be anything. The extension decides the type.
-- **Username** — The User's first name, taken from the Policy File column `firstname`. Search uses this value as the key. Aggregation groups Policies by User.
+- **Username** — The User's first name, taken from the Policy File column `firstname`. Search uses this value as the key. Aggregation groups Policies by User. In MongoDB the User collection stores this value in the field **`firstname`**; API query `username` and JSON **`username`** are the same string under the API name.
 - **User** — One person identified by a Username. Holds date of birth, address, phone number, state, zip code, email, gender, and user type, plus the Agent and Account from the row that created the User.
 - **Agent** — The named agent on a Policy File row. Identity is the agent name.
 - **Account** — The named account on a Policy File row. Identity is the account name.
 - **Policy Category** — The line of business named on a row. Identity is the category name.
 - **Policy Carrier** — The company named on a row. Identity is the company name.
 - **Policy** — One insurance policy. Identity is the policy number. It belongs to one User, one Policy Category, and one Policy Carrier, and it has a start date and an end date.
-- **Message** — Text the Support Specialist submits to be stored at a later time.
-- **Schedule Time** — The UTC date and clock time at minute resolution (`HH:mm`). A Message write is due when that minute begins. The record is written within 2 minutes after that minute begins.
+- **Message** — Text the Support Specialist submits to be stored at a later time. When due, it is stored as a row in the **Messages** collection with the text, an **insertion time** (`insertedAt`), and **`eventId`** pointing at the source Event (unique — at most one Messages row per Event).
+- **Event** — A scheduled request to store a Message. Created on `POST /message` in the **Events** collection with the message text, Schedule Time, and status (`pending`, `processing`, or `saved`).
+- **Schedule Time** — The UTC date and clock time at minute resolution (`HH:mm`). Delivery is due when that minute begins. The Messages row is written within 2 minutes after that minute begins.
 - **CPU Utilization** — The percentage of CPU in use by the Server process, read as one instantaneous sample every 60 seconds.
 
 ## 4. Features
@@ -167,7 +168,7 @@ A Support Specialist can call `GET /policies/aggregate` and receive the grouped 
 
 ### 4.4 Scheduled Message
 
-**Description:** A Support Specialist submits a Message and a Schedule Time. The service answers immediately. Scheduling uses minute resolution only; seconds are not accepted. The Message record is written within 2 minutes after the Schedule Time minute begins. Realizes UJ-3. The request JSON is `{ "message": string, "date": "YYYY-MM-DD", "time": "HH:mm" }`. The Schedule Time is UTC.
+**Description:** A Support Specialist submits a Message and a Schedule Time. The service answers immediately and records an Event. Scheduling uses minute resolution only; seconds are not accepted. The Messages row is written within 2 minutes after the Schedule Time minute begins. Realizes UJ-3. The request JSON is `{ "message": string, "date": "YYYY-MM-DD", "time": "HH:mm" }`. The Schedule Time is UTC.
 
 **Functional Requirements:**
 
@@ -177,9 +178,10 @@ A Support Specialist can call `POST /message` with a Message and a future Schedu
 
 **Consequences (testable):**
 - A future, readable Schedule Time and a non-empty Message return HTTP 200 and the exact plain-text body `Message received and will be stored on the mentioned date`.
-- No Message record exists before the Schedule Time minute begins.
-- Within 2 minutes after the Schedule Time minute begins, the service stores one Message record containing the text and that Schedule Time.
-- The reply does not wait for the Message record.
+- On accept, the service inserts one **Event** with `status: pending` (message text and Schedule Time). It does not insert a **Messages** row yet.
+- No **Messages** row exists before the Schedule Time minute begins.
+- Within 2 minutes after the Schedule Time minute begins, the service stores one **Messages** row with `eventId` (the Event’s id), the message text, and `insertedAt` set to the UTC date and time of that write. The Event’s status becomes `saved`. At most one Messages row exists per `eventId`, including after retries or restart.
+- Between claim and completion the Event may be `processing`. The reply does not wait for the Messages row.
 
 #### FR-7: Reject a bad Schedule Time
 
@@ -189,15 +191,15 @@ A Schedule Time in the past, or a date or time the service cannot read, is not s
 - When the Schedule Time is already past, the response is HTTP 400 and the exact body `mentioned date is already past`.
 - When `date` or `time` is missing, when `time` is not `HH:mm` at minute resolution, or when either value is not a real calendar date and clock time, the response is HTTP 400 and the exact body `Invalid date and time`.
 - A missing or empty Message returns HTTP 400 and the exact body `Invalid date and time`.
-- Neither case writes a Message record.
+- Neither case writes an Event or a Messages row.
 
-#### FR-8: Keep a pending Message across a restart
+#### FR-8: Keep a pending Event across a restart
 
-A Message that has been accepted and whose Schedule Time is still in the future is written at that Schedule Time after the Server restarts.
+An Event that has been accepted (`pending` or `processing`, not yet `saved`) is delivered at the original Schedule Time after the Server restarts.
 
 **Consequences (testable):**
-- Accept a Message, restart the Server before the Schedule Time, and the Message record appears within 2 minutes after the original Schedule Time minute begins.
-- If the Server is down when the Schedule Time minute begins, the Message is written within 2 minutes after the Server is up. That late write is not rejected as a past date. The past-date reply applies only to `POST /message`.
+- Accept a Message, restart the Server before the Schedule Time, and the Messages row appears within 2 minutes after the original Schedule Time minute begins.
+- If the Server is down when the Schedule Time minute begins, the Messages row is written within 2 minutes after the Server is up. That late write is not rejected as a past date. The past-date reply applies only to `POST /message`.
 
 ### 4.5 CPU restart
 
@@ -211,7 +213,7 @@ The Server restarts when CPU Utilization goes above 70%.
 
 **Consequences (testable):**
 - CPU Utilization is one instantaneous sample of the Server process, read every 60 seconds. One sample strictly above 70% stops the Server process. A sample at or below 70% does not. A supervisor outside the process starts it again.
-- After the restart, stored Policies and pending Messages are still available (FR-4, FR-5, FR-8).
+- After the restart, stored Policies and Events not yet `saved` are still available (FR-4, FR-5, FR-8).
 - Policies already inserted during an upload that is interrupted by a restart remain stored. The Support Specialist may receive no upload response for that request.
 
 ## 5. API Surface
@@ -229,11 +231,11 @@ A second upload of an already stored policy number is a success response whose c
 
 ## 6. Cross-Cutting Quality
 
-- **Persistence.** Policies, Users, and related records remain available after a restart. Pending Messages survive a restart (FR-8).
+- **Persistence.** Policies, Users, and related records remain available after a restart. Events not yet `saved` survive a restart (FR-8).
 - **Upload work.** Policy File parsing runs on worker threads and the upload response waits for the result (FR-1).
 - **CPU.** CPU Utilization is read every 60 seconds. One reading above 70% restarts the Server (FR-9).
 - **Access.** Any caller who can reach the Server can upload, search, aggregate, and schedule. There is no sign-in, token, or role check in v1.
-- **Time.** Schedule Time is UTC at minute resolution. The Message record is written within 2 minutes after that minute begins. Stored policy dates are calendar dates with no time of day.
+- **Time.** Schedule Time is UTC at minute resolution. The Messages row is written within 2 minutes after that minute begins. `insertedAt` on Messages is the full UTC timestamp of the write. Stored policy dates are calendar dates with no time of day.
 
 ## 7. Data Handling
 
@@ -259,8 +261,8 @@ Policy File columns outside the mapping in `addendum.md` are not stored. That in
 - `POST /policies/upload` for CSV, TSV, and XLSX, worker-thread parsing, inserted-row count, skip of existing policy numbers.
 - `GET /policies/search` keyed by first name, and `GET /policies/aggregate` grouping each User with a Policy count and that User's Policies.
 - `POST /message` with a future write and the stated error bodies.
-- Restart when CPU Utilization rises above 70%, without losing stored Policies or accepted future Messages.
-- The six stored collections and the column mapping in `addendum.md`.
+- Restart when CPU Utilization rises above 70%, without losing stored Policies or accepted future Events.
+- The stored collections in `addendum.md` (policy domain, Events, Messages) and the column mapping there.
 
 ### 9.2 Out of Scope for MVP
 
@@ -279,7 +281,7 @@ Policy File columns outside the mapping in `addendum.md` are not stored. That in
 
 **Secondary**
 
-- **SM-4:** A Message accepted for a time five minutes ahead exists in storage only after that Schedule Time minute begins, and within 2 minutes of it, including when the Server restarts in between. Validates FR-6, FR-8.
+- **SM-4:** A Message accepted for a time five minutes ahead has an Event immediately and a Messages row only after that Schedule Time minute begins, within 2 minutes of it, including when the Server restarts in between. Validates FR-6, FR-8.
 - **SM-5:** A CPU Utilization sample of the Server process above 70% on the 60-second check restarts the Server, and a search after restart still returns stored Policies. Validates FR-9, FR-4.
 
 **Counter-metrics (do not optimize)**
