@@ -67,15 +67,19 @@ context:
 
 ## Spec Change Log
 
+- 2026-11-28 — Delivered on `30bafe93e1d45f6b6f5afba9829c37614cc55162`; status `done` after walkthrough approval.
+
 ## Review Triage Log
+
+- Walkthrough approved; repository stubs aligned to top-level `import type` for domain entities.
 
 ## Verification
 
 **Commands:**
-- `npm install` — expected: deps install without error
-- `npx prisma contract emit` — expected: contract JSON/types generated
-- `npm run build` — expected: TypeScript compiles
-- `npm run start` (with `MONGODB_URL` set) — expected: listen + successful DB ping logged
+- `npm install` — pass
+- `npx prisma contract emit` — pass
+- `npm run build` — pass
+- `npm run start` (with `MONGODB_URL` set) — pass: listen + Mongo connection verified (`GET /health`)
 
 **Manual checks (if no CLI):**
-- Inspect `ecosystem.config.cjs` for PM2 autorestart flag on the app process.
+- `ecosystem.config.cjs` — `autorestart: true` on `policies-parser` app
