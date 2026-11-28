@@ -1,0 +1,59 @@
+- id: "1"
+  title: Hexagonal service foundation and persistence
+  description: >-
+    Bootstrap NestJS with AD-1 hexagon layout, Prisma Mongo schema for all
+    addendum collections (policy domain, Events, Messages), env config, and PM2
+    ecosystem seed; composition root wires ports with no MVP feature endpoints yet.
+  spec_checkpoint: true
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Follow stack.md and ARCHITECTURE-SPINE source tree. Domain/application must
+    not import Nest or Prisma. Include unique index on Messages.eventId and natural
+    keys for policy_number and dimension names. Verify app starts and Prisma
+    connects to MONGODB_URL.
+
+- id: "2"
+  title: Policy file upload pipeline
+  description: >-
+    Implement CAP-1 POST /policies/upload with worker_threads validate-then-persist
+    (AD-2/AD-3), case-insensitive headers, SheetJS for XLSX, and exact PRD error bodies.
+  spec_checkpoint: true
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Integration proof: empty DB + project-root data-sheet.csv → 1198 policies uploaded;
+    second upload → 0. Cover FR-2 skip duplicates, FR-3 skip empty policy/username rows,
+    FR-3a fail file on bad dates, invalid/missing column headers. Main thread only dispatches worker.
+
+- id: "3"
+  title: Policy search and user aggregation
+  description: >-
+    Implement CAP-2 and CAP-3 GET /policies/search and GET /policies/aggregate with
+    adapter mapping firstname→username JSON and FR-4/FR-5 field shapes.
+  spec_checkpoint: true
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Case-sensitive username query; unknown user → 200 []. Aggregate blank gender → null.
+    Depends on story 2 data or test fixtures mirroring column-mapping.md.
+
+- id: "4"
+  title: Scheduled message delivery
+  description: >-
+    Implement CAP-4 POST /message (Events only on accept), 60s Event delivery worker
+    (AD-5), and FR-6–FR-8 UTC minute scheduling with at-most-one Messages row per eventId.
+  spec_checkpoint: true
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Past schedule and invalid payload → PRD plain-text errors, no Event. After accept,
+    Messages within 2 minutes of schedule minute; document/manual test for survival across
+    process restart before delivery.
+
+- id: "5"
+  title: CPU utilization watchdog
+  description: >-
+    Implement CAP-5 AD-7 CpuMonitor sampling main process every 60s, exit strictly above
+    70%, document PM2 autorestart; confirm FR-9 does not break stored Policies or pending Events.
+  spec_checkpoint: true
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Do not raise threshold to protect in-flight upload (SM-C2). After controlled exit and
+    restart, search/aggregate still return prior data; pending Events still deliver per CAP-4.
