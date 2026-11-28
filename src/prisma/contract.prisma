@@ -1,0 +1,105 @@
+// use prisma-8
+
+enum EventStatus {
+  @@type("mongo/string@1")
+  pending
+  processing
+  saved
+}
+
+model Agent {
+  id   ObjectId @id @map("_id")
+  name String   @unique
+
+  users User[]
+
+  @@map("agents")
+}
+
+model Account {
+  id   ObjectId @id @map("_id")
+  name String   @unique
+
+  users User[]
+
+  @@map("accounts")
+}
+
+model PolicyCategory {
+  id   ObjectId @id @map("_id")
+  name String   @unique
+
+  policies Policy[]
+
+  @@map("policy_categories")
+}
+
+model PolicyCarrier {
+  id   ObjectId @id @map("_id")
+  name String   @unique
+
+  policies Policy[]
+
+  @@map("policy_carriers")
+}
+
+model User {
+  id          ObjectId @id @map("_id")
+  firstname   String   @unique
+  dob         DateTime
+  address     String?
+  phoneNumber String?
+  state       String?
+  zipCode     String?
+  email       String?
+  gender      String?
+  userType    String?
+  agentId     ObjectId
+  accountId   ObjectId
+
+  agent    Agent    @relation(fields: [agentId], references: [id])
+  account  Account  @relation(fields: [accountId], references: [id])
+  policies Policy[]
+
+  @@index([agentId])
+  @@index([accountId])
+  @@map("users")
+}
+
+model Policy {
+  id               ObjectId @id @map("_id")
+  policyNumber     String   @unique
+  policyStartDate  DateTime
+  policyEndDate    DateTime
+  userId           ObjectId
+  policyCategoryId ObjectId
+  policyCarrierId  ObjectId
+
+  user           User           @relation(fields: [userId], references: [id])
+  policyCategory PolicyCategory @relation(fields: [policyCategoryId], references: [id])
+  policyCarrier  PolicyCarrier  @relation(fields: [policyCarrierId], references: [id])
+
+  @@index([userId])
+  @@index([policyCategoryId])
+  @@index([policyCarrierId])
+  @@map("policies")
+}
+
+model Event {
+  id         ObjectId    @id @map("_id")
+  message    String
+  scheduleAt DateTime
+  status     EventStatus
+
+  @@index([scheduleAt, status])
+  @@map("events")
+}
+
+model Message {
+  id         ObjectId @id @map("_id")
+  eventId    String   @unique
+  message    String
+  insertedAt DateTime
+
+  @@map("messages")
+}
