@@ -36,8 +36,7 @@ Dependency rule: `domain` and `application` do not import `@nestjs/*`, `@prisma/
 
 ## Policy file parsing
 
-- **XLSX:** [SheetJS](https://sheetjs.com/) (`xlsx` package) — first sheet only; same column set as CSV/TSV.
-- **CSV / TSV:** comma or tab delimiter per extension.
+- **CSV, TSV, XLSX:** [SheetJS](https://sheetjs.com/) (`xlsx` package) in the upload worker. `.csv` and `.tsv` use `FS` `,` and tab respectively; `.xlsx` uses the first sheet only. Same column set for all three.
 - **Headers:** case-insensitive match to canonical names in `column-mapping.md` (distinct from case-sensitive `username` search).
 
 ## Config

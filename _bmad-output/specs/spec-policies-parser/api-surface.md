@@ -4,17 +4,17 @@ Paths mount at service root (no global prefix). Upload and message success/error
 
 | Method and path | Success | Failure (HTTP 400 unless noted) |
 | --- | --- | --- |
-| `POST /policies/upload` | `200` — `{count} policies uploaded` | `invalid file type`, `missing required column`, `invalid date value` |
+| `POST /policies/upload` | `201` — `{count} policies uploaded` | `invalid file type`, `missing required column`, `invalid date value` |
 | `GET /policies/search?username={Username}` | `200` — JSON array of Policies | `username is required` |
 | `GET /policies/aggregate` | `200` — JSON array of Users with `count` and `policies` | — |
 | `POST /message` | `200` — `Message received and will be stored on the mentioned date` | `mentioned date is already past`, `Invalid date and time` |
 
-Repeat upload of existing policy numbers: `200` with count excluding duplicates (not an error body).
+Repeat upload of existing policy numbers: `201` with count excluding duplicates (not an error body).
 
 ## `POST /policies/upload`
 
 - Multipart form with one file; field name and filename arbitrary.
-- Extensions `.csv`, `.tsv`, `.xlsx` (case-insensitive); comma-, tab-, or first-sheet XLSX with same columns.
+- Extensions `.csv`, `.tsv`, `.xlsx` (case-insensitive); SheetJS parse with comma, tab, or first-sheet XLSX; same columns.
 - Parsing on worker threads; response after parse, validate, and insert complete.
 
 ## `GET /policies/search`

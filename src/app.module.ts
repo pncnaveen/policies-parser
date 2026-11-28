@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { HealthController } from './adapters/inbound/http/health.controller.js';
+import { HealthModule } from './adapters/inbound/http/health/health.module.js';
+import { PoliciesUploadModule } from './adapters/inbound/http/policies/policies-upload.module.js';
 import { PrismaPersistenceModule } from './adapters/outbound/persistence/prisma/prisma-persistence.module.js';
 
 @Module({
@@ -10,7 +11,8 @@ import { PrismaPersistenceModule } from './adapters/outbound/persistence/prisma/
       envFilePath: ['.env'],
     }),
     PrismaPersistenceModule,
+    HealthModule,
+    PoliciesUploadModule,
   ],
-  controllers: [HealthController],
 })
 export class AppModule {}

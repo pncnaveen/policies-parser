@@ -16,7 +16,7 @@
   title: Policy file upload pipeline
   description: >-
     Implement CAP-1 POST /policies/upload with worker_threads validate-then-persist
-    (AD-2/AD-3), case-insensitive headers, SheetJS for XLSX, and exact PRD error bodies.
+    (AD-2/AD-3), case-insensitive headers, SheetJS for CSV/TSV/XLSX, and exact PRD error bodies.
   spec_checkpoint: true
   done_checkpoint: true
   invoke_dev_with: >-

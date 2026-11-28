@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import type { PersistenceConnectionPort } from '../../../application/ports/outbound/persistence-connection.port.js';
-import { PERSISTENCE_CONNECTION } from '../../../application/ports/outbound/persistence.tokens.js';
+import type { PersistenceConnectionPort } from '../../../../application/ports/outbound/persistence-connection.port.js';
+import { PERSISTENCE_CONNECTION } from '../../../../application/ports/outbound/persistence.tokens.js';
 
 @Controller()
 export class HealthController {

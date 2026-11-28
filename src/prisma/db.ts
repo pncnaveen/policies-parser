@@ -6,7 +6,10 @@ import contractJson from './contract.json' with { type: 'json' };
 
 export const contract = contractFromJson<Contract>(contractJson);
 
-export const db = mongo({
-  contract,
-  url: process.env['MONGODB_URL']!,
-});
+export const createDb = (url: string) =>
+  mongo({
+    contract,
+    url,
+  });
+
+export const db = createDb(process.env['MONGODB_URL']!);

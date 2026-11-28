@@ -18,7 +18,7 @@ User-supplied technical constraints captured during discovery. These do not belo
 ## Policy file parsing
 
 - **Column headers:** Match canonical names in the mapping table below **case-insensitively** (Unicode case fold). `FIRSTNAME`, `Firstname`, and `firstname` are equivalent. Unmapped columns are ignored regardless of header casing. This applies to CSV, TSV, and XLSX. `GET /policies/search` **username** matching stays case-sensitive per the PRD.
-- **XLSX:** [SheetJS](https://sheetjs.com/) (`xlsx` npm package). Read the **first sheet** only; same column set as CSV/TSV.
+- **Parse library:** [SheetJS](https://sheetjs.com/) (`xlsx` npm package) for `.csv`, `.tsv`, and `.xlsx` in the upload worker. Comma vs tab vs workbook first sheet is determined by file extension; same column set for all three.
 
 ## Source file profile (`data-sheet.csv`)
 

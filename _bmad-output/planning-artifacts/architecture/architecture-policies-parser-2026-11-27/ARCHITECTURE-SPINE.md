@@ -69,7 +69,7 @@ flowchart TB
 
 - **Binds:** FR-1, Cross-cutting upload work
 - **Prevents:** Parse/validate/persist blocking the event loop; split implementations where only parsing runs in workers while validation or Mongo writes stay on the main thread
-- **Rule:** Only the outbound `UploadPipelineWorker` adapter uses Node `worker_threads` (dedicated worker entry it owns). The worker loads shared **domain** + **application** upload logic (validation, orchestration) without Nest; worker-local bindings implement `PolicyUploadRepository` and file parsing (**CSV/TSV** delimited text; **XLSX** via SheetJS `xlsx`, first sheet). The main-thread use case awaits one worker message (success count or domain error). Inbound HTTP never spawns workers directly.
+- **Rule:** Only the outbound `UploadPipelineWorker` adapter uses Node `worker_threads` (dedicated worker entry it owns). The worker loads shared **domain** + **application** upload logic (validation, orchestration) without Nest; worker-local bindings implement `PolicyUploadRepository` and file parsing (**CSV/TSV/XLSX** via SheetJS `xlsx` — comma, tab, or first sheet per extension). The main-thread use case awaits one worker message (success count or domain error). Inbound HTTP never spawns workers directly.
 
 ### AD-4 — Natural keys and upsert semantics [ADOPTED]
 
@@ -127,7 +127,7 @@ flowchart TB
 | Prisma ORM CLI (`prisma`) | 8.0.x RC |
 | `@prisma/orm-mongo` | 8.0.x RC |
 | MongoDB server | 8.0+ |
-| SheetJS (`xlsx`) | current stable (XLSX parse in upload worker) |
+| SheetJS (`xlsx`) | current stable (CSV/TSV/XLSX parse in upload worker) |
 | PM2 | 6.x (process supervisor) |
 
 ## Structural Seed
