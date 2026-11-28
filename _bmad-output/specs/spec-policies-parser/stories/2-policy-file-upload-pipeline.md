@@ -90,7 +90,7 @@ context:
 
 - 2026-11-28 — Parse path unified on SheetJS for `.csv`, `.tsv`, and `.xlsx` (extension selects `FS` or first sheet). PRD FR-1, addendum, stack, ARCHITECTURE-SPINE AD-3 aligned; removed hand-rolled CSV/TSV line parser.
 - 2026-11-28 — Upload success HTTP status `201` (was PRD `200`); worker upload calls `workerDb.close()` in `finally` after persist.
-- 2026-11-28 — Delivered on `9bc06a60fae0959de2bbd08de03ed6cb4b330903`; status `done` after user upload test (XLSX date path verified).
+- 2026-11-28 — Delivered on `1a9310c9a64419f34b1ab40403ad8f062a738c05`; status `done` after user upload test (XLSX date path verified).
 
 ## Review Triage Log
 
