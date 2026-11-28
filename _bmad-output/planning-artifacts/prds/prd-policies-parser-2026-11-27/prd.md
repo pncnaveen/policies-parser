@@ -2,7 +2,7 @@
 title: Policies Parser
 status: final
 created: 2026-11-27
-updated: 2026-11-28T00:18
+updated: 2026-11-28T11:25
 ---
 
 # PRD: Policies Parser
@@ -95,7 +95,7 @@ A Support Specialist can submit a CSV, TSV, or XLSX Policy File to `POST /polici
 - The request is multipart form data with one file. The multipart field name is not fixed, and the filename may be anything.
 - The extension must be `.csv`, `.tsv`, or `.xlsx`. Letter case is ignored. Any other extension returns HTTP 400 and the exact plain-text body `invalid file type`, and no records are written.
 - A `.csv` file is comma-separated. A `.tsv` file is tab-separated and uses the same columns. An `.xlsx` file uses the same columns on its first sheet.
-- When a mapped column header is missing, the file is rejected. The response is HTTP 400 and the exact plain-text body `missing required column`, and no records are written.
+- Mapped column headers are matched **case-insensitively** to the canonical names in `addendum.md` (e.g. `Firstname` satisfies `firstname`). Letter case in the header row does not matter; the name must still correspond to a mapped column. When a mapped column header is missing after that match, the file is rejected. The response is HTTP 400 and the exact plain-text body `missing required column`, and no records are written.
 - Parsing runs on worker threads. The HTTP reply is sent after parsing and insertion finish.
 - On success the HTTP status is 200 and the exact plain-text body is `{count} policies uploaded`, where `{count}` is a non-negative integer.
 - The sample file `data-sheet.csv`, loaded into an empty store, produces the body `1198 policies uploaded`.

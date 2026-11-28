@@ -15,6 +15,11 @@ User-supplied technical constraints captured during discovery. These do not belo
 - CPU utilization is one instantaneous sample of the server process, read every 60 seconds. One sample strictly above 70% stops the process. A supervisor outside the process starts it again.
 - A worker scheduler persists a message to the database at a caller-supplied date and time (`POST /message`).
 
+## Policy file parsing
+
+- **Column headers:** Match canonical names in the mapping table below **case-insensitively** (Unicode case fold). `FIRSTNAME`, `Firstname`, and `firstname` are equivalent. Unmapped columns are ignored regardless of header casing. This applies to CSV, TSV, and XLSX. `GET /policies/search` **username** matching stays case-sensitive per the PRD.
+- **XLSX:** [SheetJS](https://sheetjs.com/) (`xlsx` npm package). Read the **first sheet** only; same column set as CSV/TSV.
+
 ## Source file profile (`data-sheet.csv`)
 
 1,198 data rows. Every `policy_number` is unique. 3 distinct `agent` values. 46 distinct `company_name` values. 19 distinct `category_name` values. 1,193 distinct `account_name` values. 1,149 distinct `email` values, with 49 rows sharing an email already seen. `firstname` is unique on every row. `gender` is blank on 463 rows. `city`, `address`, `state`, and `zip` are blank on 18 rows. `premium_amount_written`, `primary`, `Applicant ID`, `agency_id`, and `hasActive ClientPolicy` are blank on every row. `userType` is `Active Client` on every row.

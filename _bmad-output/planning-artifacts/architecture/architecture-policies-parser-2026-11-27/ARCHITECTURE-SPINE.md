@@ -7,7 +7,7 @@ paradigm: hexagonal
 scope: Policies Parser MVP — upload, search, aggregate, scheduled message, CPU restart
 status: final
 created: 2026-11-27
-updated: 2026-11-28T00:18
+updated: 2026-11-28T11:25
 binds: [FR-1, FR-2, FR-3, FR-3a, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9]
 sources:
   - _bmad-output/planning-artifacts/prds/prd-policies-parser-2026-11-27/prd.md
@@ -63,13 +63,13 @@ flowchart TB
 
 - **Binds:** FR-1, FR-3, FR-3a, UJ-1
 - **Prevents:** Partial Mongo writes when a later row fails date/header validation; divergent “skip row” vs “fail file” semantics
-- **Rule:** `UploadPolicies` on the **main thread** only hands the file buffer to the `UploadPipelineWorker` port (AD-3) and **awaits** its result. Inside the worker, in order: (1) parse the entire file; (2) validate every row (headers, required dates, policy number / username per FR); (3) on FR-3a or FR-1 header failure, return the PRD error with **no** persistence; (4) on success, persist via `PolicyUploadRepository` in one call chain (dimensions, then new policies only) and return inserted policy count. No parse, validation, or upload persistence runs on the main thread.
+- **Rule:** `UploadPolicies` on the **main thread** only hands the file buffer to the `UploadPipelineWorker` port (AD-3) and **awaits** its result. Inside the worker, in order: (1) parse the entire file; (2) resolve headers **case-insensitively** against addendum canonical names, then validate every row (required dates, policy number / username per FR); (3) on FR-3a or FR-1 header failure, return the PRD error with **no** persistence; (4) on success, persist via `PolicyUploadRepository` in one call chain (dimensions, then new policies only) and return inserted policy count. No parse, validation, or upload persistence runs on the main thread.
 
 ### AD-3 — Upload pipeline on worker threads [ADOPTED]
 
 - **Binds:** FR-1, Cross-cutting upload work
 - **Prevents:** Parse/validate/persist blocking the event loop; split implementations where only parsing runs in workers while validation or Mongo writes stay on the main thread
-- **Rule:** Only the outbound `UploadPipelineWorker` adapter uses Node `worker_threads` (dedicated worker entry it owns). The worker loads shared **domain** + **application** upload logic (validation, orchestration) without Nest; worker-local bindings implement `PolicyUploadRepository` and file parsing. The main-thread use case awaits one worker message (success count or domain error). Inbound HTTP never spawns workers directly.
+- **Rule:** Only the outbound `UploadPipelineWorker` adapter uses Node `worker_threads` (dedicated worker entry it owns). The worker loads shared **domain** + **application** upload logic (validation, orchestration) without Nest; worker-local bindings implement `PolicyUploadRepository` and file parsing (**CSV/TSV** delimited text; **XLSX** via SheetJS `xlsx`, first sheet). The main-thread use case awaits one worker message (success count or domain error). Inbound HTTP never spawns workers directly.
 
 ### AD-4 — Natural keys and upsert semantics [ADOPTED]
 
@@ -113,7 +113,7 @@ flowchart TB
 | --- | --- |
 | Naming | TypeScript `camelCase` in code; JSON/API fields match PRD (`policyNumber`, `agentName`, …). Mongo collections align with addendum (policy domain + **Events**, **Messages**). |
 | Persistence vs API | User identity is stored as **`firstname`** in Mongo; HTTP query `username` and JSON **`username`** are the API name for that same value (adapter mapping only). |
-| Data & formats | Plain-text upload/message errors verbatim from PRD. Unknown username → `200` + `[]`. Blank gender → `null` in aggregate. |
+| Data & formats | Plain-text upload/message errors verbatim from PRD. Policy File headers matched case-insensitively to addendum names; search `username` case-sensitive. Unknown username → `200` + `[]`. Blank gender → `null` in aggregate. |
 | State & cross-cutting | v1 no auth. Errors: domain/application raise typed failures; inbound maps to HTTP. Logging at adapter boundaries; domain stays free of logger imports where possible (inject via port if needed). |
 | Config | `MONGODB_URL`, listen port via env; PM2 ecosystem file for process name and autorestart. |
 
@@ -127,6 +127,7 @@ flowchart TB
 | Prisma ORM CLI (`prisma`) | 8.0.x RC |
 | `@prisma/orm-mongo` | 8.0.x RC |
 | MongoDB server | 8.0+ |
+| SheetJS (`xlsx`) | current stable (XLSX parse in upload worker) |
 | PM2 | 6.x (process supervisor) |
 
 ## Structural Seed
@@ -249,9 +250,6 @@ flowchart LR
 
 | Topic | Revisit when |
 | --- | --- |
-| Mapped cell present but unreadable date vs empty (PRD memlog deferred) | Parser adapter implemented |
-| Header name case-insensitivity | First integration test against real files |
-| XLSX library choice (`exceljs` vs `sheetjs`) | Parser spike |
 | Upload memory ceiling for very large files (validate-then-persist holds full parse in memory) | File size requirements appear |
 | Extract message poller to separate PM2 process | CPU or scheduling isolation needed |
 | MongoDB topology (replica set for optional driver sessions) | Ops hardens production |
