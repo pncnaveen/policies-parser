@@ -24,15 +24,15 @@ A **mandate to meet** a defined MVP and **a pain to solve** for the Support Spec
 
 - **CAP-1**
   - **intent:** A Support Specialist can upload one Policy File (CSV, TSV, or XLSX) and learn how many new Policy rows were stored.
-  - **success:** On an empty store, `data-sheet.csv` returns exactly `1198 policies uploaded`; a second upload of the same file returns `0 policies uploaded`; invalid extension, missing required column, or bad required date returns the PRD plain-text error with HTTP 400 and no partial writes.
+  - **success:** On an empty store, `data-sheet.csv` returns exactly `1198 policies uploaded`; a second upload of the same file returns `0 policies uploaded`; invalid extension, missing required column, or bad required date returns HTTP 400 JSON `{ "error": "<message>", "status": 400 }` with the same `error` strings as before and no partial writes; unhandled failures return HTTP 500 JSON `Internal server error`.
 
 - **CAP-2**
   - **intent:** A Support Specialist can retrieve all Policies for one person using first name as the only lookup key.
-  - **success:** Known Username returns HTTP 200 JSON with every linked Policy and correct `YYYY-MM-DD` dates; unknown Username returns HTTP 200 and `[]`; missing `username` query returns `username is required`.
+  - **success:** Known Username returns HTTP 200 JSON with every linked Policy and correct `YYYY-MM-DD` dates; unknown Username returns HTTP 404 JSON `user not found`; missing `username` query returns HTTP 400 JSON `username is required`; server faults return HTTP 500 JSON `Internal server error`.
 
 - **CAP-3**
   - **intent:** A Support Specialist can retrieve every stored User with a Policy count and the full Policy list per User.
-  - **success:** After the reference load, aggregate returns one element per User, each `count` matches its `policies` length, and counts sum to 1198; Users with zero policies appear with `count` 0; blank gender is `null`.
+  - **success:** After the reference load, aggregate returns one element per User, each `count` matches its `policies` length, and counts sum to 1198; Users with zero policies appear with `count` 0; blank gender is `null`; server faults return HTTP 500 JSON `Internal server error`.
 
 - **CAP-4**
   - **intent:** A Support Specialist can schedule a non-empty Message for a future UTC minute and have it persisted to Messages on time, including across process restart.

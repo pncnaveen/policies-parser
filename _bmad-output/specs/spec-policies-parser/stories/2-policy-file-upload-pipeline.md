@@ -19,13 +19,13 @@ context:
 
 **Problem:** Story 1 scaffold has persistence ports but no CAP-1 endpoint; Support Specialists cannot ingest Policy Files, and FR-1–FR-3a are unimplemented.
 
-**Approach:** Add `POST /policies/upload` with multipart file (any field name), extension gate on main thread, and `UploadPolicies` use case that awaits an outbound `UploadPipelineWorker` running parse → validate → persist entirely in `worker_threads` (AD-2/AD-3) with worker-scoped Prisma writes and PRD plain-text bodies.
+**Approach:** Add `POST /policies/upload` with multipart file (any field name), extension gate on main thread, and `UploadPolicies` use case that awaits an outbound `UploadPipelineWorker` running parse → validate → persist entirely in `worker_threads` (AD-2/AD-3) with worker-scoped Prisma writes; success body remains plain text; client errors and server faults return JSON per `api-surface.md`.
 
 ## Boundaries & Constraints
 
 **Always:** Domain/application stay free of `@nestjs/*`, `@prisma/*`, and `src/adapters/*`. Validate entire file before any write; FR-3a and `missing required column` leave store unchanged. Case-insensitive headers per `column-mapping.md`; skip rows with empty `policy_number` or empty `firstname`; duplicate `policy_number` excluded from count; first `firstname` creates User (no later User mutation). Main thread only dispatches worker.
 
-**Never:** Search/aggregate/message/CPU features (stories 3–5). JSON wrappers on upload success/error. Parse or persist on main thread.
+**Never:** Search/aggregate/message/CPU features (stories 3–5). JSON on upload **success** (success stays plain text). Parse or persist on main thread.
 
 ## I/O & Edge-Case Matrix
 
@@ -34,9 +34,10 @@ context:
 | Happy path | Empty DB + valid CSV/TSV/XLSX | `201` + `{count} policies uploaded` | N/A |
 | SM oracle | `data-sheet.csv` on empty DB | `1198 policies uploaded` | N/A |
 | Re-upload | Same file after full insert | `0 policies uploaded` | N/A |
-| Bad extension | `.txt` file | `400` + `invalid file type` | No writes |
-| Missing header | Mapped column absent (case-insensitive) | `400` + `missing required column` | No writes |
-| Bad required date | Non-skipped row with empty/bad `dob`/`policy_start_date`/`policy_end_date` | `400` + `invalid date value` | No writes |
+| Bad extension | `.txt` file | `400` JSON `invalid file type` | No writes |
+| Missing header | Mapped column absent (case-insensitive) | `400` JSON `missing required column` | No writes |
+| Bad required date | Non-skipped row with empty/bad `dob`/`policy_start_date`/`policy_end_date` | `400` JSON `invalid date value` | No writes |
+| Server fault | Worker/runtime failure | `500` JSON `Internal server error` | No writes |
 | Skip row | Empty policy number or firstname | Row omitted from count | File may still succeed |
 
 </frozen-after-approval>
@@ -52,7 +53,7 @@ context:
 - `src/adapters/outbound/upload-worker/` — `worker_threads` adapter, worker entry, file parsers (CSV/TSV/XLSX via `xlsx`).
 - `src/adapters/outbound/persistence/prisma/worker-policy-upload.repository.ts` — implements upload persistence with Prisma `where`/`create`.
 - `src/adapters/inbound/http/health/` — `HealthModule` + `GET /health`.
-- `src/adapters/inbound/http/policies/` — `PoliciesUploadModule`, controller, `POST /policies/upload`.
+- `src/adapters/inbound/http/policies/` — `PoliciesModule`, controller, `POST /policies/upload` (shared module with read APIs).
 - `package.json` — `xlsx`, `tsx` (unit tests), `@types/express` (controller `Response` typing).
 
 ## Tasks & Acceptance
@@ -67,12 +68,12 @@ context:
 - [x] `src/adapters/outbound/persistence/prisma/worker-policy-upload.repository.ts` — worker Prisma adapter.
 - [x] `src/adapters/inbound/http/policies/*` — HTTP CAP-1 + module.
 - [x] `src/adapters/inbound/http/health/*` — health probe module (composition root only imports modules).
-- [x] `src/app.module.ts` — import `HealthModule` + `PoliciesUploadModule`.
+- [x] `src/app.module.ts` — import `HealthModule` + `PoliciesModule`.
 
 **Acceptance Criteria:**
 - Given empty MongoDB, when `POST /policies/upload` with project-root `data-sheet.csv`, then response is `1198 policies uploaded`.
 - Given policies already stored, when the same file is uploaded again, then response is `0 policies uploaded`.
-- Given `.txt`, missing mapped header, or bad required date file, when upload is attempted, then HTTP 400 with exact PRD plain-text error and policy count unchanged.
+- Given `.txt`, missing mapped header, or bad required date file, when upload is attempted, then HTTP 400 JSON with the same `error` message strings as before and policy count unchanged.
 - Given `src/domain` and `src/application`, when scanned for forbidden imports, then none match story 1 rules.
 - Given upload request, when handled, then parsing/validation/persistence occur only inside worker thread (main awaits single result).
 
@@ -91,6 +92,7 @@ context:
 - 2026-11-28 — Parse path unified on SheetJS for `.csv`, `.tsv`, and `.xlsx` (extension selects `FS` or first sheet). PRD FR-1, addendum, stack, ARCHITECTURE-SPINE AD-3 aligned; removed hand-rolled CSV/TSV line parser.
 - 2026-11-28 — Upload success HTTP status `201` (was PRD `200`); worker upload calls `workerDb.close()` in `finally` after persist.
 - 2026-11-28 — Delivered on `1a9310c9a64419f34b1ab40403ad8f062a738c05`; status `done` after user upload test (XLSX date path verified).
+- 2026-11-28 — Upload client/server errors return JSON `{ error, status }`; success body unchanged (plain text). `500` message standardized to `Internal server error` (was `upload failed`).
 
 ## Review Triage Log
 

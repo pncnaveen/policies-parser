@@ -49,7 +49,7 @@ flowchart TB
 
 | Container | Responsibility |
 | --- | --- |
-| HTTP API | Multipart upload, query search, JSON aggregate, JSON message POST; exact PRD bodies |
+| HTTP API | Multipart upload, query search, JSON aggregate, JSON message POST; PRD plain-text success bodies; policies failures as JSON `{ error, status }` per AD-6 |
 | Application | Upload dispatch + await worker; message accept/reject; search/aggregate orchestration |
 | Upload pipeline workers | Parse, validate, and persist uploads in `worker_threads`; own Mongo client for writes |
 | Event delivery worker | Claim due Events (`processing`), insert Messages, mark Event `saved` |

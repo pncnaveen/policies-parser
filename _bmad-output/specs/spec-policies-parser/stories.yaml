@@ -32,7 +32,7 @@
   spec_checkpoint: true
   done_checkpoint: true
   invoke_dev_with: >-
-    Case-sensitive username query; unknown user → 200 []. Aggregate blank gender → null.
+    Case-sensitive username query; unknown user → 404 JSON; policies API errors JSON per api-surface.md. Aggregate blank gender → null.
     Depends on story 2 data or test fixtures mirroring column-mapping.md.
 
 - id: "4"

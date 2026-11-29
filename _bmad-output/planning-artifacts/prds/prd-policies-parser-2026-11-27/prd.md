@@ -2,7 +2,7 @@
 title: Policies Parser
 status: final
 created: 2026-11-27
-updated: 2026-11-28T11:25
+updated: 2026-11-28T23:10
 ---
 
 # PRD: Policies Parser
@@ -93,13 +93,14 @@ A Support Specialist can submit a CSV, TSV, or XLSX Policy File to `POST /polici
 
 **Consequences (testable):**
 - The request is multipart form data with one file. The multipart field name is not fixed, and the filename may be anything.
-- The extension must be `.csv`, `.tsv`, or `.xlsx`. Letter case is ignored. Any other extension returns HTTP 400 and the exact plain-text body `invalid file type`, and no records are written.
+- The extension must be `.csv`, `.tsv`, or `.xlsx`. Letter case is ignored. Any other extension returns HTTP 400 and Policies API error JSON (§5) with `error` `invalid file type`, and no records are written.
 - `.csv`, `.tsv`, and `.xlsx` are parsed with [SheetJS](https://sheetjs.com/) (`xlsx` npm package) in the upload worker. The extension selects comma field separator, tab field separator, or first worksheet respectively; all use the same mapped columns.
-- Mapped column headers are matched **case-insensitively** to the canonical names in `addendum.md` (e.g. `Firstname` satisfies `firstname`). Letter case in the header row does not matter; the name must still correspond to a mapped column. When a mapped column header is missing after that match, the file is rejected. The response is HTTP 400 and the exact plain-text body `missing required column`, and no records are written.
+- Mapped column headers are matched **case-insensitively** to the canonical names in `addendum.md` (e.g. `Firstname` satisfies `firstname`). Letter case in the header row does not matter; the name must still correspond to a mapped column. When a mapped column header is missing after that match, the file is rejected. The response is HTTP 400 and Policies API error JSON (§5) with `error` `missing required column`, and no records are written.
 - Parsing runs on worker threads. The HTTP reply is sent after parsing and insertion finish.
 - On success the HTTP status is 201 and the exact plain-text body is `{count} policies uploaded`, where `{count}` is a non-negative integer.
 - The sample file `data-sheet.csv`, loaded into an empty store, produces the body `1198 policies uploaded`.
 - A readable Policy File that inserts nothing produces the body `0 policies uploaded` and HTTP 201.
+- Unhandled failures return HTTP 500 and Policies API error JSON (§5) with `error` `Internal server error`.
 
 #### FR-2: Insert only new Policies
 
@@ -124,7 +125,7 @@ A data row with an empty policy number or an empty Username is skipped, stores n
 On any data row, `dob`, `policy_start_date`, and `policy_end_date` are required calendar dates. If any of those mapped cells is empty or not readable as a calendar date, the upload fails.
 
 **Consequences (testable):**
-- The response is HTTP 400 and the exact plain-text body `invalid date value`.
+- The response is HTTP 400 and Policies API error JSON (§5) with `error` `invalid date value`.
 - No records from that file are written.
 - A row with a valid policy number and Username still triggers this rule when a required date cell fails.
 
@@ -142,8 +143,10 @@ A Support Specialist can call `GET /policies/search?username={Username}` and rec
 - A known Username returns HTTP 200 and a JSON array. Each element is one Policy: `policyNumber`, `policyStartDate`, `policyEndDate`, `categoryName`, `companyName`, `username`.
 - Dates are the stored calendar dates, `YYYY-MM-DD`.
 - The array contains every Policy linked to that User and no Policy linked to a different User.
-- An unknown Username returns HTTP 200 and an empty array.
-- A missing `username` query parameter returns HTTP 400 and the exact body `username is required`.
+- A known Username with zero linked Policies returns HTTP 200 and an empty array.
+- An unknown Username (including case mismatch) returns HTTP 404 and Policies API error JSON (§5) with `error` `user not found`.
+- A missing or empty `username` query parameter returns HTTP 400 and Policies API error JSON (§5) with `error` `username is required`.
+- Unhandled failures return HTTP 500 and Policies API error JSON (§5) with `error` `Internal server error`.
 
 ### 4.3 User policy aggregation
 
@@ -165,6 +168,7 @@ A Support Specialist can call `GET /policies/aggregate` and receive the grouped 
 - An empty store returns an empty array.
 - A blank gender in the Policy File is returned as `null`.
 - The call takes no Username parameter.
+- Unhandled failures return HTTP 500 and Policies API error JSON (§5) with `error` `Internal server error`.
 
 ### 4.4 Scheduled Message
 
@@ -218,14 +222,16 @@ The Server restarts when CPU Utilization goes above 70%.
 
 ## 5. API Surface
 
-Paths are mounted at the service root. There is no extra global prefix. Search and aggregation respond with JSON. Upload and Message replies are the exact plain-text bodies in the FRs.
+Paths are mounted at the service root. There is no extra global prefix. Search and aggregation success responses are JSON arrays. Upload and Message **success** replies remain the exact plain-text bodies in the FRs.
+
+**Policies API error JSON** — For failed `POST /policies/upload`, failed `GET /policies/search`, and failed `GET /policies/aggregate`, the body is JSON `{ "error": string, "status": number }` where `status` equals the HTTP status code and `error` is the exact message string named in the table below (or `Internal server error` for HTTP 500). `POST /message` failures stay plain text per FR-7.
 
 | Method and path | Success body | Failure body |
 | --- | --- | --- |
-| `POST /policies/upload` | `{count} policies uploaded` | `invalid file type`, `missing required column`, or `invalid date value` |
-| `GET /policies/search?username={Username}` | JSON array of Policies | `username is required` |
-| `GET /policies/aggregate` | JSON array of Users, each with `count` and `policies` | — |
-| `POST /message` | `Message received and will be stored on the mentioned date` | `mentioned date is already past` or `Invalid date and time` |
+| `POST /policies/upload` | `201` plain text: `{count} policies uploaded` | `400` JSON: `invalid file type`, `missing required column`, or `invalid date value`; `500` JSON: `Internal server error` |
+| `GET /policies/search?username={Username}` | JSON array of Policies | `400` JSON: `username is required`; `404` JSON: `user not found`; `500` JSON: `Internal server error` |
+| `GET /policies/aggregate` | JSON array of Users, each with `count` and `policies` | `500` JSON: `Internal server error` |
+| `POST /message` | `Message received and will be stored on the mentioned date` | `mentioned date is already past` or `Invalid date and time` (plain text) |
 
 A second upload of an already stored policy number is a success response whose count excludes that row. It is not an error body.
 

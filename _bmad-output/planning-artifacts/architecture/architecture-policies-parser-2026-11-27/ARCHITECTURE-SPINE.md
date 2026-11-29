@@ -7,7 +7,7 @@ paradigm: hexagonal
 scope: Policies Parser MVP — upload, search, aggregate, scheduled message, CPU restart
 status: final
 created: 2026-11-27
-updated: 2026-11-28T11:25
+updated: 2026-11-28T23:10
 binds: [FR-1, FR-2, FR-3, FR-3a, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9]
 sources:
   - _bmad-output/planning-artifacts/prds/prd-policies-parser-2026-11-27/prd.md
@@ -63,7 +63,7 @@ flowchart TB
 
 - **Binds:** FR-1, FR-3, FR-3a, UJ-1
 - **Prevents:** Partial Mongo writes when a later row fails date/header validation; divergent “skip row” vs “fail file” semantics
-- **Rule:** `UploadPolicies` on the **main thread** only hands the file buffer to the `UploadPipelineWorker` port (AD-3) and **awaits** its result. Inside the worker, in order: (1) parse the entire file; (2) resolve headers **case-insensitively** against addendum canonical names, then validate every row (required dates, policy number / username per FR); (3) on FR-3a or FR-1 header failure, return the PRD error with **no** persistence; (4) on success, persist via `PolicyUploadRepository` in one call chain (dimensions, then new policies only) and return inserted policy count. No parse, validation, or upload persistence runs on the main thread.
+- **Rule:** `UploadPolicies` on the **main thread** only hands the file buffer to the `UploadPipelineWorker` port (AD-3) and **awaits** its result. Inside the worker, in order: (1) parse the entire file; (2) resolve headers **case-insensitively** against addendum canonical names, then validate every row (required dates, policy number / username per FR); (3) on FR-3a or FR-1 header failure, return the PRD client-error string with **no** persistence (HTTP adapter maps to Policies API error JSON per AD-6); (4) on success, persist via `PolicyUploadRepository` in one call chain (dimensions, then new policies only) and return inserted policy count. No parse, validation, or upload persistence runs on the main thread.
 
 ### AD-3 — Upload pipeline on worker threads [ADOPTED]
 
@@ -85,9 +85,9 @@ flowchart TB
 
 ### AD-6 — API bodies and status codes [ADOPTED]
 
-- **Binds:** API Surface, FR-1, FR-4, FR-6, FR-7
-- **Prevents:** JSON wrappers on upload/message success; inconsistent search/aggregate field names
-- **Rule:** Inbound adapters map use-case results to **exact** PRD plain-text bodies and HTTP status codes. Search and aggregate adapters emit JSON arrays with field names from FR-4/FR-5 (`policyNumber`, `username`, `count`, `policies`, etc.). The JSON key **`username`** is mapped from the stored User field **`firstname`** (and Policy search payloads copy that value). No global route prefix.
+- **Binds:** API Surface, FR-1, FR-4, FR-5, FR-6, FR-7
+- **Prevents:** JSON wrappers on upload/message **success**; inconsistent search/aggregate field names; ambiguous client vs server faults on policies endpoints
+- **Rule:** **Upload and message success** remain exact PRD plain-text bodies with the HTTP statuses in the PRD (`201` upload success, `200` message accept). **`POST /policies/upload`, `GET /policies/search`, and `GET /policies/aggregate` failures** return JSON `{ "error": string, "status": number }` where `status` matches the HTTP code and `error` uses the PRD message strings (`invalid file type`, `missing required column`, `invalid date value`, `username is required`, `user not found`, `Internal server error`). Search and aggregate **success** adapters emit JSON arrays with field names from FR-4/FR-5 (`policyNumber`, `username`, `count`, `policies`, etc.). The JSON key **`username`** is mapped from the stored User field **`firstname`** (and Policy search payloads copy that value). `POST /message` failures stay plain text. No global route prefix.
 
 ### AD-7 — CPU watchdog and PM2 supervisor [ADOPTED]
 
@@ -113,7 +113,7 @@ flowchart TB
 | --- | --- |
 | Naming | TypeScript `camelCase` in code; JSON/API fields match PRD (`policyNumber`, `agentName`, …). Mongo collections align with addendum (policy domain + **Events**, **Messages**). |
 | Persistence vs API | User identity is stored as **`firstname`** in Mongo; HTTP query `username` and JSON **`username`** are the API name for that same value (adapter mapping only). |
-| Data & formats | Plain-text upload/message errors verbatim from PRD. Policy File headers matched case-insensitively to addendum names; search `username` case-sensitive. Unknown username → `200` + `[]`. Blank gender → `null` in aggregate. |
+| Data & formats | Upload/message **success** plain text per PRD; policies endpoint **failures** JSON per AD-6. Policy File headers case-insensitive; search `username` case-sensitive. Unknown username → `404` `user not found`; known user, zero policies → `200` + `[]`. Blank gender → `null` in aggregate. |
 | State & cross-cutting | v1 no auth. Errors: domain/application raise typed failures; inbound maps to HTTP. Logging at adapter boundaries; domain stays free of logger imports where possible (inject via port if needed). |
 | Config | `MONGODB_URL`, listen port via env; PM2 ecosystem file for process name and autorestart. |
 
