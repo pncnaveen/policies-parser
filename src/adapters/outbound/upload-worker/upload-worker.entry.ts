@@ -4,7 +4,7 @@ import type { UploadWorkerInput } from '../../../application/ports/outbound/uplo
 import type { UploadOutcome } from '../../../domain/policy-file/canonical-columns.js';
 import { validatePolicyRows } from '../../../domain/policy-file/validate-rows.js';
 import { createDb } from '../../../prisma/db.js';
-import { WorkerPolicyUploadRepository } from '../persistence/prisma/worker-policy-upload.repository.js';
+import { WorkerPolicyUploadRepository } from '../persistence/prisma/repositories/worker-policy-upload.repository.js';
 import { parsePolicyFile } from './parse-policy-file.js';
 
 const runUpload = async (input: UploadWorkerInput): Promise<UploadOutcome> => {

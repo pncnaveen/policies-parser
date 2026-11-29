@@ -3,8 +3,8 @@ import type { Response } from 'express';
 export type MessagesApiBody = { message: string; status: number };
 
 export const MESSAGES_SUCCESS =
-  'Message received and will be stored on the mentioned date';
-export const MESSAGES_PAST = 'mentioned date is already past';
+  'Message received and will be stored on the mentioned date and time';
+export const MESSAGES_PAST = 'mentioned date and time is already past';
 export const MESSAGES_INVALID = 'Invalid date and time';
 export const MESSAGES_INTERNAL_ERROR = 'Internal server error';
 

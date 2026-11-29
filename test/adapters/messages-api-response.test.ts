@@ -10,9 +10,9 @@ import {
 test('message API uses exact PRD strings', () => {
   assert.equal(
     MESSAGES_SUCCESS,
-    'Message received and will be stored on the mentioned date',
+    'Message received and will be stored on the mentioned date and time',
   );
-  assert.equal(MESSAGES_PAST, 'mentioned date is already past');
+  assert.equal(MESSAGES_PAST, 'mentioned date and time is already past');
   assert.equal(MESSAGES_INVALID, 'Invalid date and time');
   assert.equal(MESSAGES_INTERNAL_ERROR, 'Internal server error');
 });

@@ -7,7 +7,7 @@ Paths mount at service root (no global prefix). **`POST /policies/upload` succes
 | `POST /policies/upload` | `201` — `{count} policies uploaded` (plain text) | `400` JSON — `invalid file type`, `missing required column`, `invalid date value`; `500` JSON — `Internal server error` |
 | `GET /policies/search?username={Username}` | `200` — JSON array of Policies | `400` JSON — `username is required`; `404` JSON — `user not found`; `500` JSON — `Internal server error` |
 | `GET /policies/aggregate?page=&limit=` | `200` — JSON `{ items, page, limit, total }` (Users with `count` and `policies`) | `400` JSON — invalid `page` / `limit`; `500` JSON — `Internal server error` |
-| `POST /message` | `200` JSON — `message`: `Message received and will be stored on the mentioned date` | `400` JSON — `message`: `mentioned date is already past` or `Invalid date and time`; `500` JSON — `message`: `Internal server error` |
+| `POST /message` | `200` JSON — `message`: `Message received and will be stored on the mentioned date and time` | `400` JSON — `message`: `mentioned date and time is already past` or `Invalid date and time`; `500` JSON — `message`: `Internal server error` |
 
 Repeat upload of existing policy numbers: `201` with count excluding duplicates (not an error body).
 
@@ -39,8 +39,8 @@ Each **item**: `username`, `dob`, `address`, `phoneNumber`, `state`, `zipCode`, 
 
 | HTTP | `message` value (exact) |
 | --- | --- |
-| `200` | `Message received and will be stored on the mentioned date` |
-| `400` | `mentioned date is already past` (schedule minute strictly before current UTC minute) |
+| `200` | `Message received and will be stored on the mentioned date and time` |
+| `400` | `mentioned date and time is already past` (schedule minute strictly before current UTC minute) |
 | `400` | `Invalid date and time` (missing/bad `date` or `time`, empty/whitespace message, unreadable calendar time, seconds in `time`) |
 | `500` | `Internal server error` (unhandled server fault) |
 

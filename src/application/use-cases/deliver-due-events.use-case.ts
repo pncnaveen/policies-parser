@@ -12,14 +12,19 @@ export class DeliverDueEventsUseCase {
   async execute(): Promise<void> {
     const now = this.clock.now();
     const due = await this.events.findDueForDelivery(now);
+    if (due.length === 0) {
+      return;
+    }
+    const eventIds = due.map((event) => event.id);
+    await this.events.markProcessingByIds(eventIds);
+    const insertedAt = this.clock.now();
     for (const event of due) {
-      await this.events.markProcessing(event.id);
       const alreadyDelivered = await this.messages.existsByEventId(event.id);
       if (!alreadyDelivered) {
         await this.messages.insertDelivered(
           event.id,
           event.message,
-          this.clock.now(),
+          insertedAt,
         );
       }
       await this.events.markSaved(event.id);

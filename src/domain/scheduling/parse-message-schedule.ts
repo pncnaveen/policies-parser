@@ -14,26 +14,36 @@ export type ParsedMessageSchedule = {
   scheduleAt: Date;
 };
 
-export const parseMessageSchedule = (
-  fields: MessageScheduleFields,
-): ParsedMessageSchedule | null => {
-  if (typeof fields.message !== 'string') {
+export type ParsedScheduleTime = {
+  hour: number;
+  minute: number;
+};
+
+export const parseMessage = (value: unknown): string | null => {
+  if (typeof value !== 'string') {
     return null;
   }
-  const message = fields.message.trim();
-  if (!message) {
+  const message = value.trim();
+  return message ? message : null;
+};
+
+export const parseDate = (value: unknown): Date | null => {
+  if (typeof value !== 'string') {
     return null;
   }
-  if (typeof fields.date !== 'string' || typeof fields.time !== 'string') {
+  const date = value.trim();
+  if (!DATE_ONLY.test(date)) {
     return null;
   }
-  const date = fields.date.trim();
-  const time = fields.time.trim();
-  if (!DATE_ONLY.test(date) || !TIME_MINUTE_ONLY.test(time)) {
+  return parseCalendarDate(date);
+};
+
+export const parseTime = (value: unknown): ParsedScheduleTime | null => {
+  if (typeof value !== 'string') {
     return null;
   }
-  const calendar = parseCalendarDate(date);
-  if (!calendar) {
+  const time = value.trim();
+  if (!TIME_MINUTE_ONLY.test(time)) {
     return null;
   }
   const [hourPart, minutePart] = time.split(':');
@@ -42,23 +52,34 @@ export const parseMessageSchedule = (
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
     return null;
   }
+  return { hour, minute };
+};
+
+export const parseMessageSchedule = (
+  fields: MessageScheduleFields,
+): ParsedMessageSchedule | null => {
+  const message = parseMessage(fields.message);
+  if (!message) {
+    return null;
+  }
+  const calendar = parseDate(fields.date);
+  if (!calendar) {
+    return null;
+  }
+  const time = parseTime(fields.time);
+  if (!time) {
+    return null;
+  }
   const scheduleAt = new Date(
     Date.UTC(
       calendar.getUTCFullYear(),
       calendar.getUTCMonth(),
       calendar.getUTCDate(),
-      hour,
-      minute,
+      time.hour,
+      time.minute,
       0,
       0,
     ),
   );
-  if (
-    scheduleAt.getUTCFullYear() !== calendar.getUTCFullYear() ||
-    scheduleAt.getUTCMonth() !== calendar.getUTCMonth() ||
-    scheduleAt.getUTCDate() !== calendar.getUTCDate()
-  ) {
-    return null;
-  }
   return { message, scheduleAt };
 };

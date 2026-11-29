@@ -22,7 +22,7 @@ context:
 
 ## Boundaries & Constraints
 
-**Always:** Domain/application stay free of `@nestjs/*`, `@prisma/*`, and `src/adapters/*`. Request body `{ "message", "date": "YYYY-MM-DD", "time": "HH:mm" }` (UTC, no seconds). Non-empty trimmed `message` (whitespace-only counts as invalid); `time` exactly `HH:mm`. Injectable **UtcClock** port supplies `now` for POST validation and the delivery worker (AD-9). POST: reject when schedule UTC minute is strictly before current UTC minute → HTTP `400` JSON `{ "message": "mentioned date is already past", "status": 400 }`; bad/missing fields, empty/whitespace message, or unreadable calendar/datetime → `400` JSON `{ "message": "Invalid date and time", "status": 400 }` with no Event. Accept when schedule minute is not before current UTC minute → HTTP `200` JSON `{ "message": "Message received and will be stored on the mentioned date", "status": 200 }` and one `pending` Event only (no Messages row until worker sees schedule minute ≤ now). Worker every 60s (serialized ticks: skip if prior tick still running): select Events with `scheduleAt` minute ≤ current UTC minute and `status` not `saved` (including `pending` and due `processing` reclaim only when `scheduleAt` minute ≤ now); claim `processing`; delivery order claim → if `existsByEventId` skip insert → insert Messages else → set `saved`. Plain JSON bodies for message endpoint successes and failures; unhandled faults → `500` JSON `{ "message": "Internal server error", "status": 500 }` (same pattern as story 3 policies errors, `message` field instead of `error`).
+**Always:** Domain/application stay free of `@nestjs/*`, `@prisma/*`, and `src/adapters/*`. Request body `{ "message", "date": "YYYY-MM-DD", "time": "HH:mm" }` (UTC, no seconds). Non-empty trimmed `message` (whitespace-only counts as invalid); `time` exactly `HH:mm`. Injectable **UtcClock** port supplies `now` for POST validation and the delivery worker (AD-9). POST: reject when schedule UTC minute is strictly before current UTC minute → HTTP `400` JSON `{ "message": "mentioned date and time is already past", "status": 400 }`; bad/missing fields, empty/whitespace message, or unreadable calendar/datetime → `400` JSON `{ "message": "Invalid date and time", "status": 400 }` with no Event. Accept when schedule minute is not before current UTC minute → HTTP `200` JSON `{ "message": "Message received and will be stored on the mentioned date and time", "status": 200 }` and one `pending` Event only (no Messages row until worker sees schedule minute ≤ now). Worker every 60s (serialized ticks: skip if prior tick still running): select Events with `scheduleAt` minute ≤ current UTC minute and `status` not `saved` (including `pending` and due `processing` reclaim only when `scheduleAt` minute ≤ now); claim `processing`; delivery order claim → if `existsByEventId` skip insert → insert Messages else → set `saved`. Plain JSON bodies for message endpoint successes and failures; unhandled faults → `500` JSON `{ "message": "Internal server error", "status": 500 }` (same pattern as story 3 policies errors, `message` field instead of `error`).
 
 **Never:** CPU monitor (story 5). Message list/search/cancel APIs. Second delivery worker instance or worker registration outside the scheduler module.
 
@@ -32,7 +32,7 @@ context:
 |----------|--------------|---------------------------|----------------|
 | Accept schedule | Valid body, schedule minute not before now UTC | `200` JSON success; Event `pending`; no Messages until worker minute ≤ schedule | N/A |
 | Accept current minute | Schedule minute = current UTC minute | `200` + Event; delivery only after worker sees minute ≤ now (no early Messages) | N/A |
-| Past schedule | Schedule minute &lt; now UTC | `400` JSON `mentioned date is already past` | No Event |
+| Past schedule | Schedule minute &lt; now UTC | `400` JSON `mentioned date and time is already past` | No Event |
 | Invalid payload | Missing/bad date/time, empty/whitespace message, seconds in time, invalid calendar (leap/rollover) | `400` JSON `Invalid date and time` | No Event |
 | Due delivery | Event `pending`, schedule minute reached | Within ≤2 min of minute start: Messages row + Event `saved` | Idempotent if Message exists |
 | Crash mid-claim | Event `processing`, due, no Message | Next tick reclaims; one Message max | Unique `eventId` |
@@ -71,7 +71,7 @@ context:
 
 **Acceptance Criteria:**
 - Given valid body and schedule minute not before current UTC minute, when `POST /message`, then `200` JSON with PRD success `message` and `status: 200`, exactly one `pending` Event, zero Messages rows until delivery tick.
-- Given schedule minute strictly before current UTC minute, when `POST /message`, then `400` JSON with `mentioned date is already past` and no Event.
+- Given schedule minute strictly before current UTC minute, when `POST /message`, then `400` JSON with `mentioned date and time is already past` and no Event.
 - Given invalid/missing date, time, empty/whitespace message, or invalid calendar date, when `POST /message`, then `400` JSON `Invalid date and time` and no Event.
 - Given accepted Event and worker sees schedule minute ≤ now, when delivery runs, then one Messages row with matching `eventId` and text, Event `saved`, within 2 minutes of schedule minute start under normal uptime.
 - Given Event `pending` after process restart before delivery, when worker runs after restart, then Messages row within 2 minutes of availability (FR-8).
@@ -96,6 +96,7 @@ context:
 
 ## Spec Change Log
 
+- 2026-11-29 — PRD message copy: success and past responses include “date and time” (`api-surface.md`, PRD, ARCHITECTURE-SPINE).
 - 2026-11-29 — Review revisions: UtcClock port, scheduler-only worker with serialized ticks, due-only `processing` reclaim, JSON `{ message, status }` for message HTTP (`api-surface.md`, PRD §5, ARCHITECTURE-SPINE AD-6 updated), AC aligned to schedule minute not before now.
 
 ## Review Triage Log

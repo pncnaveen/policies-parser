@@ -2,8 +2,8 @@ import type {
   NewPolicyRecord,
   NewUserRecord,
   PolicyUploadPersistencePort,
-} from '../../../../application/ports/outbound/policy-upload-persistence.port.js';
-import type { createDb } from '../../../../prisma/db.js';
+} from '../../../../../application/ports/outbound/policy-upload-persistence.port.js';
+import type { createDb } from '../../../../../prisma/db.js';
 
 type WorkerDb = ReturnType<typeof createDb>;
 

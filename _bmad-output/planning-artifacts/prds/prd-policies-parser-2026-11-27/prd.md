@@ -58,9 +58,9 @@ Internal, single-operator service. Journeys are the API sessions a Support Speci
   - **Persona + context:** Dana needs a note written down at a specific future moment.
   - **Entry state:** Dana has the message text, a date, and a time.
   - **Path:** Dana sends them to `POST /message`.
-  - **Climax:** The response body is `Message received and will be stored on the mentioned date`. An Event is stored immediately; the Message record in Messages appears within 2 minutes after the Schedule Time minute begins.
+  - **Climax:** The response body is JSON `{ "message": "Message received and will be stored on the mentioned date and time", "status": 200 }`. An Event is stored immediately; the Message record in Messages appears within 2 minutes after the Schedule Time minute begins.
   - **Resolution:** After a Server restart, a still-future Event is still delivered at the original Schedule Time.
-  - **Edge case:** A past date returns `mentioned date is already past`. A value the service cannot read as a date and time returns `Invalid date and time`. Nothing is scheduled in either case.
+  - **Edge case:** A past Schedule Time returns HTTP 400 with JSON `message` `mentioned date and time is already past`. A value the service cannot read as a date and time returns HTTP 400 with JSON `message` `Invalid date and time`. Nothing is scheduled in either case.
 
 ## 3. Glossary
 
@@ -181,7 +181,7 @@ A Support Specialist can call `GET /policies/aggregate` and receive the grouped 
 A Support Specialist can call `POST /message` with a Message and a future Schedule Time. Realizes UJ-3.
 
 **Consequences (testable):**
-- A future, readable Schedule Time and a non-empty Message return HTTP 200 and the exact plain-text body `Message received and will be stored on the mentioned date`.
+- A Schedule Time whose UTC minute is not before the current UTC minute, readable date and time, and a non-empty Message return HTTP 200 and JSON `{ "message": "Message received and will be stored on the mentioned date and time", "status": 200 }`.
 - On accept, the service inserts one **Event** with `status: pending` (message text and Schedule Time). It does not insert a **Messages** row yet.
 - No **Messages** row exists before the Schedule Time minute begins.
 - Within 2 minutes after the Schedule Time minute begins, the service stores one **Messages** row with `eventId` (the Event’s id), the message text, and `insertedAt` set to the UTC date and time of that write. The Event’s status becomes `saved`. At most one Messages row exists per `eventId`, including after retries or restart.
@@ -192,9 +192,8 @@ A Support Specialist can call `POST /message` with a Message and a future Schedu
 A Schedule Time in the past, or a date or time the service cannot read, is not scheduled.
 
 **Consequences (testable):**
-- When the Schedule Time is already past, the response is HTTP 400 and the exact body `mentioned date is already past`.
-- When `date` or `time` is missing, when `time` is not `HH:mm` at minute resolution, or when either value is not a real calendar date and clock time, the response is HTTP 400 and the exact body `Invalid date and time`.
-- A missing or empty Message returns HTTP 400 and the exact body `Invalid date and time`.
+- When the Schedule Time minute is strictly before the current UTC minute, the response is HTTP 400 and JSON `{ "message": "mentioned date and time is already past", "status": 400 }`.
+- When `date` or `time` is missing, when `time` is not `HH:mm` at minute resolution, when either value is not a real calendar date and clock time, or when the Message is missing, empty, or whitespace-only, the response is HTTP 400 and JSON `{ "message": "Invalid date and time", "status": 400 }`.
 - Neither case writes an Event or a Messages row.
 
 #### FR-8: Keep a pending Event across a restart
@@ -222,16 +221,18 @@ The Server restarts when CPU Utilization goes above 70%.
 
 ## 5. API Surface
 
-Paths are mounted at the service root. There is no extra global prefix. Search and aggregation success responses are JSON arrays. Upload and Message **success** replies remain the exact plain-text bodies in the FRs.
+Paths are mounted at the service root. There is no extra global prefix. Search and aggregation success responses are JSON arrays. Upload **success** remains plain text per FR-1. **`POST /message`** success and failure bodies are JSON per FR-6 and FR-7.
 
-**Policies API error JSON** — For failed `POST /policies/upload`, failed `GET /policies/search`, and failed `GET /policies/aggregate`, the body is JSON `{ "error": string, "status": number }` where `status` equals the HTTP status code and `error` is the exact message string named in the table below (or `Internal server error` for HTTP 500). `POST /message` failures stay plain text per FR-7.
+**Policies API error JSON** — For failed `POST /policies/upload`, failed `GET /policies/search`, and failed `GET /policies/aggregate`, the body is JSON `{ "error": string, "status": number }` where `status` equals the HTTP status code and `error` is the exact message string named in the table below (or `Internal server error` for HTTP 500).
+
+**Message API JSON** — For `POST /message`, the body is JSON `{ "message": string, "status": number }` where `status` equals the HTTP status code and `message` is the exact string named in the table below (or `Internal server error` for HTTP 500).
 
 | Method and path | Success body | Failure body |
 | --- | --- | --- |
 | `POST /policies/upload` | `201` plain text: `{count} policies uploaded` | `400` JSON: `invalid file type`, `missing required column`, or `invalid date value`; `500` JSON: `Internal server error` |
 | `GET /policies/search?username={Username}` | JSON array of Policies | `400` JSON: `username is required`; `404` JSON: `user not found`; `500` JSON: `Internal server error` |
 | `GET /policies/aggregate` | JSON array of Users, each with `count` and `policies` | `500` JSON: `Internal server error` |
-| `POST /message` | `Message received and will be stored on the mentioned date` | `mentioned date is already past` or `Invalid date and time` (plain text) |
+| `POST /message` | `200` JSON: `message` `Message received and will be stored on the mentioned date and time` | `400` JSON: `message` `mentioned date and time is already past` or `Invalid date and time`; `500` JSON: `message` `Internal server error` |
 
 A second upload of an already stored policy number is a success response whose count excludes that row. It is not an error body.
 

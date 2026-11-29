@@ -1,6 +1,11 @@
+import {
+  MongoFieldFilter,
+  MongoOrExpr,
+} from '@prisma/orm-mongo/query-ast/execution';
 import { Injectable } from '@nestjs/common';
 import type { EventPersistencePort } from '../../../../../application/ports/outbound/event-persistence.port.js';
 import type { ScheduledEvent } from '../../../../../domain/entities/event.js';
+import { isUtcMinuteAtOrBeforeNow } from '../../../../../domain/scheduling/utc-minute.js';
 import { db } from '../../../../../prisma/db.js';
 import { mapEvent } from '../mappers.js';
 
@@ -30,34 +35,26 @@ export class PrismaEventRepository implements EventPersistencePort {
   }
 
   async findDueForDelivery(now: Date): Promise<ScheduledEvent[]> {
-    const pending = await db.orm.events.where({ status: 'pending' }).all();
-    const processing = await db.orm.events
-      .where({ status: 'processing' })
+    const rows = await db.orm.events
+      .where(
+        new MongoOrExpr([
+          MongoFieldFilter.eq('status', 'pending'),
+          MongoFieldFilter.eq('status', 'processing'),
+        ]),
+      )
       .all();
-    const combined = [...pending, ...processing];
-    const nowMinute = Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      now.getUTCHours(),
-      now.getUTCMinutes(),
-    );
-    return combined
+    return rows
       .map(mapEvent)
-      .filter((event) => {
-        const scheduleMinute = Date.UTC(
-          event.scheduleAt.getUTCFullYear(),
-          event.scheduleAt.getUTCMonth(),
-          event.scheduleAt.getUTCDate(),
-          event.scheduleAt.getUTCHours(),
-          event.scheduleAt.getUTCMinutes(),
-        );
-        return scheduleMinute <= nowMinute;
-      });
+      .filter((event) => isUtcMinuteAtOrBeforeNow(event.scheduleAt, now));
   }
 
-  async markProcessing(eventId: string): Promise<void> {
-    await db.orm.events.where({ id: eventId }).update({ status: 'processing' });
+  async markProcessingByIds(eventIds: string[]): Promise<void> {
+    if (eventIds.length === 0) {
+      return;
+    }
+    await db.orm.events
+      .where(MongoFieldFilter.in('id', eventIds))
+      .updateAll({ status: 'processing' });
   }
 
   async markSaved(eventId: string): Promise<void> {

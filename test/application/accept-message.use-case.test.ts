@@ -23,7 +23,7 @@ const stubEvents = (): EventPersistencePort & {
       } satisfies ScheduledEvent;
     },
     findDueForDelivery: async () => [],
-    markProcessing: async () => {},
+    markProcessingByIds: async () => {},
     markSaved: async () => {},
     inserted,
   };
@@ -52,7 +52,7 @@ test('propagates persistence errors for HTTP 500 handling', async () => {
       throw new Error('db');
     },
     findDueForDelivery: async () => [],
-    markProcessing: async () => {},
+    markProcessingByIds: async () => {},
     markSaved: async () => {},
   };
   const clock: UtcClockPort = {

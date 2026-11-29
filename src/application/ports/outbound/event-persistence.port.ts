@@ -6,6 +6,6 @@ export interface EventPersistencePort {
   findAll(): Promise<ScheduledEvent[]>;
   insertPending(message: string, scheduleAt: Date): Promise<ScheduledEvent>;
   findDueForDelivery(now: Date): Promise<ScheduledEvent[]>;
-  markProcessing(eventId: string): Promise<void>;
+  markProcessingByIds(eventIds: string[]): Promise<void>;
   markSaved(eventId: string): Promise<void>;
 }

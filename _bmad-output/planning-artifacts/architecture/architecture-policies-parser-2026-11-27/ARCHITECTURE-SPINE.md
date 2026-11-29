@@ -86,8 +86,8 @@ flowchart TB
 ### AD-6 — API bodies and status codes [ADOPTED]
 
 - **Binds:** API Surface, FR-1, FR-4, FR-5, FR-6, FR-7
-- **Prevents:** JSON wrappers on upload/message **success**; inconsistent search/aggregate field names; ambiguous client vs server faults on policies endpoints
-- **Rule:** **Upload and message success** remain exact PRD plain-text bodies with the HTTP statuses in the PRD (`201` upload success, `200` message accept). **`POST /policies/upload`, `GET /policies/search`, and `GET /policies/aggregate` failures** return JSON `{ "error": string, "status": number }` where `status` matches the HTTP code and `error` uses the PRD message strings (`invalid file type`, `missing required column`, `invalid date value`, `username is required`, `user not found`, `Internal server error`). Search and aggregate **success** adapters emit JSON arrays with field names from FR-4/FR-5 (`policyNumber`, `username`, `count`, `policies`, etc.). The JSON key **`username`** is mapped from the stored User field **`firstname`** (and Policy search payloads copy that value). `POST /message` failures stay plain text. No global route prefix.
+- **Prevents:** JSON wrappers on upload **success**; inconsistent search/aggregate field names; ambiguous client vs server faults on policies endpoints; mixed message vs error field names on JSON APIs
+- **Rule:** **Upload success** remains the exact PRD plain-text body (`201`, `{count} policies uploaded`). **`POST /message`** success and failure return JSON `{ "message": string, "status": number }` where `status` matches the HTTP code and `message` uses the PRD strings (`Message received and will be stored on the mentioned date and time`, `mentioned date and time is already past`, `Invalid date and time`, `Internal server error`). **`POST /policies/upload`, `GET /policies/search`, and `GET /policies/aggregate` failures** return JSON `{ "error": string, "status": number }` where `status` matches the HTTP code and `error` uses the PRD message strings (`invalid file type`, `missing required column`, `invalid date value`, `username is required`, `user not found`, `Internal server error`). Search and aggregate **success** adapters emit JSON arrays with field names from FR-4/FR-5 (`policyNumber`, `username`, `count`, `policies`, etc.). The JSON key **`username`** is mapped from the stored User field **`firstname`** (and Policy search payloads copy that value). No global route prefix.
 
 ### AD-7 — CPU watchdog and PM2 supervisor [ADOPTED]
 
@@ -113,7 +113,7 @@ flowchart TB
 | --- | --- |
 | Naming | TypeScript `camelCase` in code; JSON/API fields match PRD (`policyNumber`, `agentName`, …). Mongo collections align with addendum (policy domain + **Events**, **Messages**). |
 | Persistence vs API | User identity is stored as **`firstname`** in Mongo; HTTP query `username` and JSON **`username`** are the API name for that same value (adapter mapping only). |
-| Data & formats | Upload/message **success** plain text per PRD; policies endpoint **failures** JSON per AD-6. Policy File headers case-insensitive; search `username` case-sensitive. Unknown username → `404` `user not found`; known user, zero policies → `200` + `[]`. Blank gender → `null` in aggregate. |
+| Data & formats | Upload **success** plain text per PRD; `POST /message` responses JSON `{ message, status }` per AD-6; policies endpoint **failures** JSON `{ error, status }` per AD-6. Policy File headers case-insensitive; search `username` case-sensitive. Unknown username → `404` `user not found`; known user, zero policies → `200` + `[]`. Blank gender → `null` in aggregate. |
 | State & cross-cutting | v1 no auth. Errors: domain/application raise typed failures; inbound maps to HTTP. Logging at adapter boundaries; domain stays free of logger imports where possible (inject via port if needed). |
 | Config | `MONGODB_URL`, listen port via env; PM2 ecosystem file for process name and autorestart. |
 

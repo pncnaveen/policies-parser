@@ -6,6 +6,47 @@ import type { UtcClockPort } from '../../src/application/ports/outbound/utc-cloc
 import { DeliverDueEventsUseCase } from '../../src/application/use-cases/deliver-due-events.use-case.js';
 import type { ScheduledEvent } from '../../src/domain/entities/event.js';
 
+test('claims all due events processing before per-event delivery', async () => {
+  const due: ScheduledEvent[] = [
+    {
+      id: 'evt-1',
+      message: 'a',
+      scheduleAt: new Date('2030-01-01T10:00:00.000Z'),
+      status: 'pending',
+    },
+    {
+      id: 'evt-2',
+      message: 'b',
+      scheduleAt: new Date('2030-01-01T10:00:00.000Z'),
+      status: 'processing',
+    },
+  ];
+  const claimed: string[][] = [];
+  const events: EventPersistencePort = {
+    ready: true as const,
+    count: async () => 0,
+    findAll: async () => [],
+    insertPending: async () => due[0]!,
+    findDueForDelivery: async () => due,
+    markProcessingByIds: async (ids) => {
+      claimed.push(ids);
+    },
+    markSaved: async () => {},
+  };
+  const messages: MessagePersistencePort = {
+    ready: true as const,
+    count: async () => 0,
+    findAll: async () => [],
+    existsByEventId: async () => false,
+    insertDelivered: async () => {},
+  };
+  const clock: UtcClockPort = {
+    now: () => new Date('2030-01-01T10:00:30.000Z'),
+  };
+  await new DeliverDueEventsUseCase(events, messages, clock).execute();
+  assert.deepEqual(claimed, [['evt-1', 'evt-2']]);
+});
+
 test('delivers due pending event once', async () => {
   const due: ScheduledEvent = {
     id: 'evt-a',
@@ -19,7 +60,7 @@ test('delivers due pending event once', async () => {
     findAll: async () => [],
     insertPending: async () => due,
     findDueForDelivery: async () => [due],
-    markProcessing: async () => {},
+    markProcessingByIds: async () => {},
     markSaved: async () => {},
   };
   const delivered: string[] = [];
@@ -52,7 +93,7 @@ test('skips insert when message already exists (idempotent)', async () => {
     findAll: async () => [],
     insertPending: async () => due,
     findDueForDelivery: async () => [due],
-    markProcessing: async () => {},
+    markProcessingByIds: async () => {},
     markSaved: async () => {},
   };
   let insertCalls = 0;

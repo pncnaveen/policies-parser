@@ -54,7 +54,7 @@ test('POST /message returns 400 for past schedule', async () => {
   );
   assert.equal(res.statusCode, 400);
   assert.deepEqual(res.body, {
-    message: 'mentioned date is already past',
+    message: 'mentioned date and time is already past',
     status: 400,
   });
 });
