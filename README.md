@@ -11,3 +11,7 @@ Policies Parser — NestJS hexagonal service (upload, search, aggregate, schedul
 `npm run start:dev` also runs the monitor; without PM2 a CPU trip ends the process until you start it again. In-flight HTTP may be cut off on exit (by design; SM-C2).
 
 Stored Policies and Events not yet `saved` remain in Mongo across restart. Upload worker threads are not included in the CPU sample (AD-7).
+
+## API documentation
+
+With the app running: **Swagger UI** at `http://localhost:PORT/api` and OpenAPI JSON at `http://localhost:PORT/api/openapi.json` (default `PORT=3000`).
