@@ -16,4 +16,51 @@ export class PrismaEventRepository implements EventPersistencePort {
     const rows = await db.orm.events.all();
     return rows.map(mapEvent);
   }
+
+  async insertPending(
+    message: string,
+    scheduleAt: Date,
+  ): Promise<ScheduledEvent> {
+    const created = await db.orm.events.create({
+      message,
+      scheduleAt,
+      status: 'pending',
+    });
+    return mapEvent(created);
+  }
+
+  async findDueForDelivery(now: Date): Promise<ScheduledEvent[]> {
+    const pending = await db.orm.events.where({ status: 'pending' }).all();
+    const processing = await db.orm.events
+      .where({ status: 'processing' })
+      .all();
+    const combined = [...pending, ...processing];
+    const nowMinute = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      now.getUTCHours(),
+      now.getUTCMinutes(),
+    );
+    return combined
+      .map(mapEvent)
+      .filter((event) => {
+        const scheduleMinute = Date.UTC(
+          event.scheduleAt.getUTCFullYear(),
+          event.scheduleAt.getUTCMonth(),
+          event.scheduleAt.getUTCDate(),
+          event.scheduleAt.getUTCHours(),
+          event.scheduleAt.getUTCMinutes(),
+        );
+        return scheduleMinute <= nowMinute;
+      });
+  }
+
+  async markProcessing(eventId: string): Promise<void> {
+    await db.orm.events.where({ id: eventId }).update({ status: 'processing' });
+  }
+
+  async markSaved(eventId: string): Promise<void> {
+    await db.orm.events.where({ id: eventId }).update({ status: 'saved' });
+  }
 }

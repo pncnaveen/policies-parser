@@ -21,7 +21,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/src/main.js",
-    "test:unit": "node --import tsx --test test/domain/policy-file/*.test.ts test/adapters/*.test.ts test/application/**/*.test.ts"
+    "test:unit": "node --import tsx --test test/domain/**/*.test.ts test/adapters/*.test.ts test/application/**/*.test.ts"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.24",

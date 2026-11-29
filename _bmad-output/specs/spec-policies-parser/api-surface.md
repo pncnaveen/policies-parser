@@ -1,13 +1,13 @@
 # API surface — Policies Parser
 
-Paths mount at service root (no global prefix). **`POST /policies/upload` success** and **`POST /message`** success/error bodies remain **exact plain text** from the table unless noted. **`POST /policies/upload` failures**, **`GET /policies/search` failures**, and **`GET /policies/aggregate` failures** use JSON: `{ "error": string, "status": number }` where `status` matches the HTTP status code.
+Paths mount at service root (no global prefix). **`POST /policies/upload` success** remains **exact plain text** from the table. **`POST /policies/upload` failures**, **`GET /policies/search` failures**, and **`GET /policies/aggregate` failures** use JSON: `{ "error": string, "status": number }` where `status` matches the HTTP status code. **`POST /message`** success and failure bodies use JSON: `{ "message": string, "status": number }` where `status` matches the HTTP status code.
 
 | Method and path | Success | Failure |
 | --- | --- | --- |
 | `POST /policies/upload` | `201` — `{count} policies uploaded` (plain text) | `400` JSON — `invalid file type`, `missing required column`, `invalid date value`; `500` JSON — `Internal server error` |
 | `GET /policies/search?username={Username}` | `200` — JSON array of Policies | `400` JSON — `username is required`; `404` JSON — `user not found`; `500` JSON — `Internal server error` |
 | `GET /policies/aggregate?page=&limit=` | `200` — JSON `{ items, page, limit, total }` (Users with `count` and `policies`) | `400` JSON — invalid `page` / `limit`; `500` JSON — `Internal server error` |
-| `POST /message` | `200` — `Message received and will be stored on the mentioned date` | `mentioned date is already past`, `Invalid date and time` |
+| `POST /message` | `200` JSON — `message`: `Message received and will be stored on the mentioned date` | `400` JSON — `message`: `mentioned date is already past` or `Invalid date and time`; `500` JSON — `message`: `Internal server error` |
 
 Repeat upload of existing policy numbers: `201` with count excluding duplicates (not an error body).
 
@@ -33,4 +33,15 @@ Each **item**: `username`, `dob`, `address`, `phoneNumber`, `state`, `zipCode`, 
 
 ## `POST /message`
 
-JSON body: `{ "message": string, "date": "YYYY-MM-DD", "time": "HH:mm" }` (UTC, minute resolution; seconds not accepted). Empty or missing message → `Invalid date and time`. On accept, only an **Event** with `pending` is created.
+**Request:** JSON `{ "message": string, "date": "YYYY-MM-DD", "time": "HH:mm" }` (UTC, minute resolution; seconds not accepted). Non-empty trimmed `message`; whitespace-only counts as invalid.
+
+**Response shape:** `{ "message": string, "status": number }` — `status` always equals the HTTP status code.
+
+| HTTP | `message` value (exact) |
+| --- | --- |
+| `200` | `Message received and will be stored on the mentioned date` |
+| `400` | `mentioned date is already past` (schedule minute strictly before current UTC minute) |
+| `400` | `Invalid date and time` (missing/bad `date` or `time`, empty/whitespace message, unreadable calendar time, seconds in `time`) |
+| `500` | `Internal server error` (unhandled server fault) |
+
+Schedule minute **not before** current UTC minute is accepted; current minute is allowed. On accept, only one **Event** with `status: pending` is created — no **Messages** row until the delivery worker sees `scheduleAt` minute ≤ current UTC minute.

@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { HealthModule } from './adapters/inbound/http/health/health.module.js';
+import { MessagesModule } from './adapters/inbound/http/messages/messages.module.js';
 import { PoliciesModule } from './adapters/inbound/http/policies/policies.module.js';
 import { PrismaPersistenceModule } from './adapters/outbound/persistence/prisma/prisma-persistence.module.js';
+import { SchedulerModule } from './adapters/outbound/scheduler/scheduler.module.js';
 
 @Module({
   imports: [
@@ -13,6 +15,8 @@ import { PrismaPersistenceModule } from './adapters/outbound/persistence/prisma/
     PrismaPersistenceModule,
     HealthModule,
     PoliciesModule,
+    MessagesModule,
+    SchedulerModule,
   ],
 })
 export class AppModule {}

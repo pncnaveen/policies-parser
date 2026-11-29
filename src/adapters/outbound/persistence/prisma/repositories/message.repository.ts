@@ -16,4 +16,21 @@ export class PrismaMessageRepository implements MessagePersistencePort {
     const rows = await db.orm.messages.all();
     return rows.map(mapMessage);
   }
+
+  async existsByEventId(eventId: string): Promise<boolean> {
+    const row = await db.orm.messages.where({ eventId }).first();
+    return row !== null;
+  }
+
+  async insertDelivered(
+    eventId: string,
+    message: string,
+    insertedAt: Date,
+  ): Promise<void> {
+    await db.orm.messages.create({
+      eventId,
+      message,
+      insertedAt,
+    });
+  }
 }
