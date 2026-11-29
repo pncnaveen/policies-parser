@@ -86,3 +86,4 @@ context:
 
 - 2026-11-28 — Search/aggregate errors: JSON `{ error, status }`; unknown username `404 user not found` (was `200 []`); unified `PoliciesModule`/`PoliciesController` with upload.
 - 2026-11-29 — CAP-3: paginated aggregate body; users aggregation pipeline; search policy read via ORM include; removed unused `findAllWithDimensionNames`; user `total` via `$count`.
+- 2026-11-29 — Delivered on `e206439e3679ee56f37eb5aa04a5f744bc1bfa08`; status `done` after user manual search/aggregate verification.
